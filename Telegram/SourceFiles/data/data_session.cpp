@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/data/ayu_database.h"
 #include "ayu/data/messages_storage.h"
 #include "ayu/features/filters/filters_controller.h"
 #include "ayu/utils/telegram_helpers.h"
@@ -3126,6 +3127,9 @@ proceed:
 	}, [&](const auto &data) {
 		existing->applyEdition(HistoryMessageEdition(_session, data));
 	});
+	if (settings.saveDeletedMessages()) {
+		AyuMessages::cacheMessage(existing);
+	}
 }
 
 void Session::processMessages(
@@ -3395,7 +3399,24 @@ void Session::processMessagesDeleted(
 		const QVector<MTPint> &data) {
 	const auto list = messagesList(peerId);
 	const auto affected = historyLoaded(peerId);
+	const auto saveDeleted = AyuSettings::getInstance().saveDeletedMessages();
+	std::vector<int> missingIds;
+
 	if (!list && !affected) {
+		if (saveDeleted && !data.isEmpty()) {
+			missingIds.reserve(data.size());
+			for (const auto &messageId : data) {
+				if (messageId.v > 0) {
+					missingIds.push_back(messageId.v);
+				}
+			}
+			const ID userId = _session->userId().bare & PeerId::kChatTypeMask;
+			const ID barePeer = peerId.value & PeerId::kChatTypeMask;
+			const ID dialogId = (peerIsChannel(peerId) || peerIsChat(peerId))
+				? -barePeer
+				: barePeer;
+			AyuDatabase::promoteDeletedFromCache(userId, dialogId, missingIds);
+		}
 		return;
 	}
 
@@ -3412,9 +3433,22 @@ void Session::processMessagesDeleted(
 				toDestroy.push_back(item);
 			}
 			historiesToCheck.emplace(history);
-		} else if (affected) {
-			affected->unknownMessageDeleted(messageId.v);
+		} else {
+			if (affected) {
+				affected->unknownMessageDeleted(messageId.v);
+			}
+			if (saveDeleted && messageId.v > 0) {
+				missingIds.push_back(messageId.v);
+			}
 		}
+	}
+	if (!missingIds.empty()) {
+		const ID userId = _session->userId().bare & PeerId::kChatTypeMask;
+		const ID barePeer = peerId.value & PeerId::kChatTypeMask;
+		const ID dialogId = (peerIsChannel(peerId) || peerIsChat(peerId))
+			? -barePeer
+			: barePeer;
+		AyuDatabase::promoteDeletedFromCache(userId, dialogId, missingIds);
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
@@ -3430,6 +3464,8 @@ void Session::processMessagesDeleted(
 }
 
 void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
+	const auto saveDeleted = AyuSettings::getInstance().saveDeletedMessages();
+	QVector<MTPint> missingIds;
 	auto toDestroy = std::vector<not_null<HistoryItem*>>();
 	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
@@ -3441,7 +3477,12 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 				toDestroy.push_back(item);
 			}
 			historiesToCheck.emplace(history);
+		} else if (saveDeleted && messageId.v > 0) {
+			missingIds.push_back(messageId);
 		}
+	}
+	if (!missingIds.isEmpty()) {
+		AyuMessages::promoteNonChannelDeletedFromCache(_session, missingIds);
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
@@ -3674,6 +3715,9 @@ HistoryItem *Session::addNewMessage(
 		data,
 		localFlags,
 		type);
+	if (result && AyuSettings::getInstance().saveDeletedMessages()) {
+		AyuMessages::cacheMessage(result);
+	}
 	if (type == NewMessageType::Unread) {
 		CheckForSwitchInlineButton(result);
 	}

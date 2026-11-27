@@ -15,9 +15,15 @@ std::vector<AyuMessageBase> getEditedMessages(not_null<HistoryItem*> item, ID mi
 bool hasRevisions(not_null<HistoryItem*> item);
 
 void addDeletedMessage(not_null<HistoryItem*> item);
+void addDeletedMessages(const std::vector<not_null<HistoryItem*>> &items);
 std::vector<AyuMessageBase> getDeletedMessages(not_null<PeerData*> peer, ID topicId, ID minId, ID maxId, int totalLimit, const QString &searchQuery = QString());
 bool hasDeletedMessages(not_null<PeerData*> peer, ID topicId);
 void removeDeletedMessage(not_null<HistoryItem*> item);
 void clearDeletedMessages(not_null<PeerData*> peer, ID topicId);
+
+void cacheMessage(not_null<HistoryItem*> item);
+void cacheMessages(const std::vector<not_null<HistoryItem*>> &items);
+void promoteDeletedFromCache(not_null<PeerData*> peer, const QVector<MTPint> &ids);
+void promoteNonChannelDeletedFromCache(not_null<Main::Session*> session, const QVector<MTPint> &ids);
 
 }

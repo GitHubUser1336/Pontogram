@@ -86,6 +86,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
+#include "ayu/data/messages_storage.h"
+#include "ayu/utils/telegram_helpers.h"
 
 
 namespace {
@@ -740,6 +742,9 @@ void History::destroyMessagesByDates(TimeId minDate, TimeId maxDate) {
 		}
 	}
 	if (!toDestroy.empty()) {
+		if (AyuSettings::getInstance().saveDeletedMessages()) {
+			AyuMessages::addDeletedMessages(toDestroy);
+		}
 		owner().notifyItemsAboutToBeDestroyed(toDestroy);
 	}
 	for (const auto &item : toDestroy) {
@@ -4393,6 +4398,19 @@ std::vector<MsgId> History::collectMessagesFromParticipantToDelete(
 }
 
 void History::clear(ClearType type, bool markEmpty) {
+	if (type == ClearType::Unload && AyuSettings::getInstance().saveDeletedMessages()) {
+		std::vector<not_null<HistoryItem*>> toCache;
+		toCache.reserve(_items.size());
+		for (const auto &item : _items) {
+			if (item->isRegular() && !item->isDeleted() && isMessageSavable(item.get())) {
+				toCache.push_back(item.get());
+			}
+		}
+		if (!toCache.empty()) {
+			AyuMessages::cacheMessages(toCache);
+		}
+	}
+
 	_unreadBarView = nullptr;
 	_firstUnreadView = nullptr;
 	removeJoinedMessage();
@@ -4464,17 +4482,28 @@ void History::clear(ClearType type, bool markEmpty) {
 
 void History::clearUpTill(MsgId availableMinId) {
 	auto remove = std::vector<not_null<HistoryItem*>>();
+	auto toSave = std::vector<not_null<HistoryItem*>>();
+	const auto saveDeleted = AyuSettings::getInstance().saveDeletedMessages();
 	remove.reserve(_items.size());
 	for (const auto &item : _items) {
 		const auto itemId = item->id;
 		if (!item->isRegular()) {
 			continue;
 		} else if (itemId == availableMinId) {
+			if (saveDeleted && !item->isDeleted()) {
+				toSave.push_back(item.get());
+			}
 			owner().scheduleItemPhotoCacheClear(item.get());
 			item->applyEditionToHistoryCleared();
 		} else if (itemId < availableMinId) {
+			if (saveDeleted && !item->isDeleted()) {
+				toSave.push_back(item.get());
+			}
 			remove.push_back(item.get());
 		}
+	}
+	if (!toSave.empty()) {
+		AyuMessages::addDeletedMessages(toSave);
 	}
 	if (!remove.empty()) {
 		owner().notifyItemsAboutToBeDestroyed(remove);

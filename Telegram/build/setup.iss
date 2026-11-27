@@ -1,8 +1,8 @@
-#define MyAppShortName "AyuGram"
-#define MyAppName "AyuGram Desktop"
-#define MyAppPublisher "Radolyn Labs"
+#define MyAppShortName "Pontogram"
+#define MyAppName "Pontogram Desktop"
+#define MyAppPublisher "Pontogram"
 #define MyAppURL "https://github.com/AyuGram"
-#define MyAppExeName "AyuGram.exe"
+#define MyAppExeName "Pontogram.exe"
 #define MyAppId "53F49750-6209-4FBF-9CA8-7A333C87D666"
 #define CurrentYear GetDateTimeString('yyyy','','')
 

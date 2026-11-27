@@ -1,0 +1,75 @@
+name: Build Pontogram (Windows x64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, dev ]
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    steps:
+      - name: Maximize free disk space
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem
+
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          path: tdesktop
+          submodules: recursive
+
+      - name: Setup Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Setup MSVC x64 (VS 2022)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Create ThirdParty and Libraries directories
+        shell: cmd
+        run: |
+          mkdir ThirdParty
+          mkdir Libraries
+
+      - name: Cache prepared Libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            Libraries
+            ThirdParty
+            cache_keys
+          key: win64-libs-${{ hashFiles('tdesktop/Telegram/build/prepare/prepare.py', 'tdesktop/Telegram/build/qt_version.py') }}
+          restore-keys: |
+            win64-libs-
+
+      - name: Prepare dependencies
+        shell: cmd
+        run: |
+          tdesktop\Telegram\build\prepare\win.bat
+
+      - name: Configure Pontogram
+        shell: cmd
+        working-directory: tdesktop\Telegram
+        run: |
+          configure.bat x64 -D TDESKTOP_API_ID=2040 -D TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627
+
+      - name: Build Pontogram.exe (Release)
+        shell: cmd
+        working-directory: tdesktop
+        run: |
+          cmake --build out --config Release --target Telegram -- /m
+
+      - name: Upload Pontogram.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pontogram-win64
+          path: |
+            tdesktop/out/Release/Pontogram.exe
+            tdesktop/out/Release/modules/

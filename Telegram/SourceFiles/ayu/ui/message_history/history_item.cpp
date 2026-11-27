@@ -73,7 +73,7 @@ void GenerateItems(
 	if (!from) {
 		from = reinterpret_cast<PeerData*>(history->owner().chatLoaded(message.fromId));
 	}
-	const auto date = message.entityCreateDate;
+	const auto date = message.date ? message.date : message.entityCreateDate;
 	const auto addPart = [&](
 		not_null<HistoryItem*> item,
 		TimeId sentDate = 0,
@@ -116,8 +116,17 @@ void GenerateItems(
 
 	const auto text = QString::fromStdString(message.text);
 	auto textAndEntities = Ui::Text::WithEntities(text);
-	const auto entities = AyuMapper::deserializeTextWithEntities(message.textEntities);
-	textAndEntities.entities = Api::EntitiesFromMTP(&history->session(), entities.v);
+	if (!message.textEntities.empty()) {
+		const auto entities = AyuMapper::deserializeTextWithEntities(message.textEntities);
+		textAndEntities.entities = Api::EntitiesFromMTP(&history->session(), entities.v);
+	}
+	if (message.fwdFlags != 0 && !message.fwdName.empty()) {
+		auto prefix = TextWithEntities{
+			QString("[Forwarded from %1]\n").arg(QString::fromStdString(message.fwdName))
+		};
+		prefix.append(std::move(textAndEntities));
+		textAndEntities = std::move(prefix);
+	}
 	addSimpleTextMessage(std::move(textAndEntities));
 }
 

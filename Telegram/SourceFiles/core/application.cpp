@@ -111,6 +111,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_infra.h"
 #include "ayu/ayu_settings.h"
+#include "ayu/data/ayu_database.h"
 #include "ayu/features/streamer_mode/streamer_mode.h"
 
 
@@ -290,6 +291,7 @@ Application::~Application() {
 	MTP::WebProxy::Transport::Shutdown();
 
 	Local::finish();
+	AyuDatabase::shutdown();
 
 	Shortcuts::Finish();
 
@@ -2054,7 +2056,7 @@ void Application::RegisterUrlScheme() {
 		.arguments = arguments,
 		.protocol = u"tg"_q,
 		.protocolName = u"Telegram Link"_q,
-		.shortAppName = u"AyuGram"_q,
+		.shortAppName = u"Pontogram"_q,
 		.longAppName = QCoreApplication::applicationName(),
 		.displayAppName = AppName.utf16(),
 		.displayAppDescription = AppName.utf16(),
