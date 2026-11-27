@@ -476,10 +476,9 @@ win:
     del msys64.exe
 
     bash -c "pacman-key --init; pacman-key --populate; pacman -Syu --noconfirm"
-    bash -c "grep -q '^\[mingw64\]' /etc/pacman.conf || (echo '[mingw64]' >> /etc/pacman.conf && echo 'Include = /etc/pacman.d/mirrorlist.mingw' >> /etc/pacman.conf)"
     pacman -Syu --noconfirm ^
         make ^
-        mingw-w64-x86_64-diffutils ^
+        diffutils ^
         mingw-w64-x86_64-gperf ^
         mingw-w64-x86_64-nasm ^
         mingw-w64-x86_64-perl ^
