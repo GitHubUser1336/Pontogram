@@ -476,6 +476,7 @@ win:
     del msys64.exe
 
     bash -c "pacman-key --init; pacman-key --populate; pacman -Syu --noconfirm"
+    bash -c "if ! grep -q '^\[mingw64\]' /etc/pacman.conf; then M=/etc/pacman.d/mirrorlist.mingw; [ -f /etc/pacman.d/mirrorlist.mingw64 ] && M=/etc/pacman.d/mirrorlist.mingw64; printf '\n[mingw64]\nInclude = %s\n' \"$M\" >> /etc/pacman.conf; fi"
     pacman -Syu --noconfirm ^
         make ^
         mingw-w64-x86_64-diffutils ^
